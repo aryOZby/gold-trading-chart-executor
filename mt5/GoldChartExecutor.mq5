@@ -1,5 +1,5 @@
 #property copyright "Gold Trading"
-#property version   "3.92"
+#property version   "3.93"
 #property description "Chart Executor: reads listener signals, strategies 1-6, breakeven, 50-pip guard, Friday close"
 
 #include <Trade/Trade.mqh>
@@ -50,6 +50,8 @@ input bool   InpDryRun            = true; // Dry run (log only, no orders)
 input double InpPipSize           = 0.1;  // Pip size (XAUUSD = 0.1)
 input int    InpSafetyPips        = 50;   // Emergency SL/TP distance (pips)
 input int    InpSafetyDelaySec    = 5;    // Seconds before emergency SL/TP
+input int    InpMaxSlPips         = 300;  // Max SL distance from entry (pips, 0 = no limit)
+input bool   InpMaxSlSkip         = false; // Beyond max SL: true = skip signal, false = cap SL
 input int    InpFridayCloseHour   = 23;   // Friday close hour (Israel time)
 input int    InpFridayCloseMinute = 30;   // Friday close minute (Israel time)
 input int    InpMaxSignalAgeSec   = 300;  // Ignore signals older than (seconds)
@@ -1005,6 +1007,30 @@ void HandleSignal(const string name)
       return;
    }
    int rows[];
+   // A mistyped SL (3657 for 3557) would risk most of the account; measured from where the
+   // order will actually open.
+   double maxSl = InpMaxSlPips * InpPipSize;
+   if(maxSl > 0.0)
+   {
+      double ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
+      double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
+      bool atMarket = (sEntry == 0) || (sEntry == 1 && (isBuy ? ask <= entry : bid >= entry));
+      double ref = atMarket ? (isBuy ? ask : bid) : entry;
+      double dist = isBuy ? ref - sl : sl - ref;
+      if(dist > maxSl)
+      {
+         if(InpMaxSlSkip)
+         {
+            Skip(name, StringFormat("SL %.2f is %.0f pips from entry %.2f (max %d)",
+                                    sl, dist / InpPipSize, ref, InpMaxSlPips));
+            return;
+         }
+         double capped = NormalizeDouble(isBuy ? ref - maxSl : ref + maxSl, _Digits);
+         PrintFormat("SL %.2f of %s is %.0f pips from entry %.2f — capped to %.2f (max %d pips)",
+                     sl, key, dist / InpPipSize, ref, capped, InpMaxSlPips);
+         sl = capped;
+      }
+   }
    int beRow = PlanLegs(tps, isBuy, (zoneLow + zoneHigh) / 2.0, sTake, sCountN, sBeMode, sBeIdx, rows);
    double trigger = tps[beRow - 1];
    string entryType = (sEntry == 2) ? "pending" : (sEntry == 1) ? "limit" : "market";

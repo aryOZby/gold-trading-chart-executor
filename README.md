@@ -14,7 +14,7 @@ The EA sits on a gold chart (`XAUUSD`, `XAUUSD.s`, …) and trades the chart sym
 - **Lot** — volume per position
 - **Strategy** — playbook `1`–`6`
 - **Chat id** — the Telegram group feeding that slot
-- **Max open trades** — how many of that group's trades may run at once; `0` means unlimited. A trade counts once at least one of its positions has opened; pending orders that have not filled do not count.
+- **Max open trades** — how many of that group's trades may run at once; `0` means unlimited
 
 Changes apply as soon as you press OK in Inputs.
 
@@ -35,13 +35,13 @@ Counters (`gt_count\<account>\`), breakeven tracking (`gt_state\<account>\`), an
 | # | Entry | Positions | Take-profits | Move SL to entry |
 |---|---|---|---|---|
 | 1 | Market | 3 | Last 3 TP rows | After the 3rd TP from the end |
-| 2 | Market | One per TP row | Every TP row | After the first TP |
+| 2 | Limit at first header price | One per TP row | Every TP row | After the first TP |
 | 3 | Always pending at first header price | One per TP row | Every TP row | After the first TP |
 | 4 | Market | 3 | Last 3 TP rows | After the 3rd TP from the end |
 | 5 | Market | 3 | Last 3 TP rows | After the 3rd TP from the end |
 | 6 | Market | 1 | The TP row (last row if there are several) | — (single position) |
 
-All legs share the signal SL. Strategy 3 never opens at market: it places a limit when price still has to come to the entry, and a stop order at the entry when price is already better, so every leg opens at the signal price. Only when price is within the broker's minimum stop distance of the entry does it open at market.
+All legs share the signal SL. In strategy 2 a limit leg becomes a market order when price is already at or past the entry. Strategy 3 never does: it places a limit when price still has to come to the entry, and a stop order at the entry when price is already better, so every leg opens at the signal price. Only when price is within the broker's minimum stop distance of the entry does it open at market.
 
 ## Chart slots
 
@@ -73,6 +73,7 @@ They only touch positions and orders with this EA's magics.
 |---|---|
 | TP1 before fill | If price reaches the signal's TP1 while any of its pending orders is still waiting, every pending order of that signal is deleted and recorded as not executed. A signal posted with price already past TP1 only counts once price has been back on the entry side of TP1. |
 | Breakeven | Once at least one leg has filled, when price touches the strategy's breakeven TP, every open leg of that signal gets SL = its entry price and any unfilled order is deleted. If the broker refuses the stop, the leg is closed. Tracking survives EA restarts (`gt_state\<account>\`). |
+| SL too far | A signal SL more than `Max SL distance` (default 300 pips, 30.00 on XAUUSD) from where the order opens — the market price for market entries, the order price for pending ones — is capped to that distance, or the signal is skipped when `Beyond max SL` is set to skip. Guards against a mistyped SL (3657 for 3557). `0` turns it off. |
 | Missing SL/TP | A position without SL or TP for more than 5 seconds gets SL and TP 50 pips (5.00 on XAUUSD) from its open price. If price is already beyond that stop, the position is closed. |
 | Friday close | From Friday 23:30 Israel time until Monday 00:00 Israel, all positions are closed, pending orders deleted, and new signals are refused. Israel summer/winter time is calculated in the EA. |
 | Stale signals | Signals older than 5 minutes are not opened. |
