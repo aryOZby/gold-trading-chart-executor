@@ -1,5 +1,5 @@
 #property copyright "Gold Trading"
-#property version   "3.93"
+#property version   "3.94"
 #property description "Chart Executor: reads listener signals, strategies 1-6, breakeven, 50-pip guard, Friday close"
 
 #include <Trade/Trade.mqh>
@@ -858,6 +858,25 @@ long ParseIsoUtc(const string iso)
    return t;
 }
 
+// "4312, 4309, 4305" -> prices.
+void ParsePrices(const string list, double &out[])
+{
+   ArrayResize(out, 0);
+   string parts[];
+   int np = StringSplit(list, ',', parts);
+   for(int i = 0; i < np; i++)
+   {
+      string p = parts[i];
+      StringTrimLeft(p);
+      StringTrimRight(p);
+      if(StringLen(p) == 0)
+         continue;
+      int n = ArraySize(out);
+      ArrayResize(out, n + 1);
+      out[n] = StringToDouble(p);
+   }
+}
+
 // Copies, never moves: the other terminals still have to read the same signal.
 void Archive(const string name, const string dir)
 {
@@ -923,6 +942,11 @@ void HandleSignal(const string name)
    }
    long chatId = StringToInteger(StringSubstr(base, 0, us));
    string msgId = StringSubstr(base, us + 1);
+   if(JsonValue(js, "type") == "update")
+   {
+      HandleUpdate(name, js, chatId);
+      return;
+   }
    string title = JsonValue(js, "title");
    string side = JsonValue(js, "side");
    double entry = StringToDouble(JsonValue(js, "entry"));
@@ -931,19 +955,7 @@ void HandleSignal(const string name)
    double sl = StringToDouble(JsonValue(js, "sl"));
    long receivedAt = ParseIsoUtc(JsonValue(js, "received_at"));
    double tps[];
-   string parts[];
-   int np = StringSplit(JsonValue(js, "tps"), ',', parts);
-   for(int i = 0; i < np; i++)
-   {
-      string p = parts[i];
-      StringTrimLeft(p);
-      StringTrimRight(p);
-      if(StringLen(p) == 0)
-         continue;
-      int n = ArraySize(tps);
-      ArrayResize(tps, n + 1);
-      tps[n] = StringToDouble(p);
-   }
+   ParsePrices(JsonValue(js, "tps"), tps);
    if(entry <= 0.0)
       entry = zoneLow;
    if(zoneHigh <= 0.0)
@@ -1116,6 +1128,191 @@ ulong OpenLeg(const bool isBuy, const string entryType, const double volume,
       return 0;
    }
    return trade.ResultOrder();
+}
+
+// ---------------------------------------------------------------- Follow-up messages
+
+// A follow-up message from the group about the trades of one earlier signal:
+// "levels" (new SL / TPs), "breakeven", "close" or "cancel" (delete waiting orders).
+void HandleUpdate(const string name, const string &js, const long chatId)
+{
+   string action = JsonValue(js, "action");
+   string target = JsonValue(js, "target_msg_id");
+   int slot = SlotForChat(chatId);
+   if(slot == 0)
+   {
+      Skip(name, "chat " + IntegerToString(chatId) + " is not in any slot");
+      return;
+   }
+   string key = IntegerToString(slot) + "-" + target;
+   int i = StateIndex(key);
+   if(i < 0)
+   {
+      // The signal itself is still waiting in the folder; act once it has been opened.
+      string signalName = IntegerToString(chatId) + "_" + target + ".json";
+      if(FileIsExist(SIG_DIR + signalName, FILE_COMMON) &&
+         !FileIsExist(DONE_DIR + signalName, FILE_COMMON) &&
+         !FileIsExist(SKIP_DIR + signalName, FILE_COMMON))
+         return;
+      Skip(name, "no trades of signal " + key + " for update '" + action + "'");
+      return;
+   }
+   PrintFormat("Update '%s' from the group for %s: %s", action, key, JsonValue(js, "raw_text"));
+   if(action == "levels")
+      UpdateLevels(i, js);
+   else if(action == "breakeven")
+      UpdateBreakeven(i);
+   else if(action == "close")
+      UpdateClose(i);
+   else if(action == "cancel")
+      UpdateCancel(i, "group_cancel");
+   else
+   {
+      Skip(name, "unknown update '" + action + "'");
+      return;
+   }
+   Archive(name, DONE_DIR);
+}
+
+// Leg comments end with "|tp<row>"; 0 when missing.
+int LegRow(const string comment)
+{
+   int pos = StringFind(comment, "|tp");
+   return pos < 0 ? 0 : (int)StringToInteger(StringSubstr(comment, pos + 3));
+}
+
+// The max SL distance applies to updates as well, measured from the leg's own entry.
+double CapSl(const bool isBuy, const double open, const double sl, const string what)
+{
+   double maxSl = InpMaxSlPips * InpPipSize;
+   double dist = isBuy ? open - sl : sl - open;
+   if(maxSl <= 0.0 || dist <= maxSl)
+      return NormalizeDouble(sl, _Digits);
+   double capped = NormalizeDouble(isBuy ? open - maxSl : open + maxSl, _Digits);
+   PrintFormat("Update SL %.2f of %s is %.0f pips from entry %.2f — capped to %.2f (max %d pips)",
+               sl, what, dist / InpPipSize, open, capped, InpMaxSlPips);
+   return capped;
+}
+
+bool Same(const double a, const double b)
+{
+   return MathAbs(a - b) < _Point / 2;
+}
+
+void UpdateLevels(const int i, const string &js)
+{
+   bool isBuy = sSide[i] > 0;
+   double sl = StringToDouble(JsonValue(js, "sl"));
+   double oldSl = StringToDouble(JsonValue(js, "old_sl"));
+   double tps[], oldTps[];
+   ParsePrices(JsonValue(js, "tps"), tps);
+   ParsePrices(JsonValue(js, "old_tps"), oldTps);
+   bool slChanged = sl > 0.0 && !Same(sl, oldSl);
+   int rows = MathMin(ArraySize(tps), ArraySize(oldTps));
+
+   // Breakeven trigger and TP1 follow their rows to the new prices.
+   for(int r = 0; r < rows; r++)
+      if(!Same(tps[r], oldTps[r]) && Same(sTrigger[i], oldTps[r]))
+      {
+         sTrigger[i] = tps[r];
+         break;
+      }
+   if(rows > 0 && !Same(tps[0], oldTps[0]))
+      sFirstTp[i] = tps[0];
+   SaveState(i);
+
+   double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
+   double ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
+   for(int k = 0; k < sCount[i]; k++)
+   {
+      ulong id = sTickets[i][k];
+      bool pending = OrderSelect(id);
+      if(!pending && !SelectPositionById(id))
+         continue;
+      string comment = pending ? OrderGetString(ORDER_COMMENT) : PositionGetString(POSITION_COMMENT);
+      double open = pending ? OrderGetDouble(ORDER_PRICE_OPEN) : PositionGetDouble(POSITION_PRICE_OPEN);
+      double curSl = pending ? OrderGetDouble(ORDER_SL) : PositionGetDouble(POSITION_SL);
+      double curTp = pending ? OrderGetDouble(ORDER_TP) : PositionGetDouble(POSITION_TP);
+      int row = LegRow(comment);
+      double newTp = curTp;
+      if(row > 0 && row <= rows && !Same(tps[row - 1], oldTps[row - 1]))
+         newTp = NormalizeDouble(tps[row - 1], _Digits);
+      double newSl = curSl;
+      if(slChanged)
+      {
+         // An SL already at entry or in profit is never moved back into a loss.
+         bool locked = !pending && (sBe[i] || (curSl > 0.0 && (isBuy ? curSl >= open : curSl <= open)));
+         bool worse = curSl > 0.0 && (isBuy ? sl < curSl : sl > curSl);
+         if(locked && worse)
+            PrintFormat("Update %s leg %I64u: SL stays %.2f (already protects entry), not %.2f",
+                        sKey[i], id, curSl, sl);
+         else
+            newSl = CapSl(isBuy, open, sl, sKey[i]);
+      }
+      if(Same(newSl, curSl) && Same(newTp, curTp))
+         continue;
+
+      if(pending)
+      {
+         ENUM_ORDER_TYPE_TIME life = (ENUM_ORDER_TYPE_TIME)OrderGetInteger(ORDER_TYPE_TIME);
+         datetime expires = (datetime)OrderGetInteger(ORDER_TIME_EXPIRATION);
+         if(trade.OrderModify(id, open, newSl, newTp, life, expires))
+            PrintFormat("Update %s order %I64u: SL %.2f -> %.2f, TP %.2f -> %.2f",
+                        sKey[i], id, curSl, newSl, curTp, newTp);
+         else
+            PrintFormat("Update FAILED %s order %I64u: %u %s", sKey[i], id,
+                        trade.ResultRetcode(), trade.ResultRetcodeDescription());
+         continue;
+      }
+
+      ulong ticket = (ulong)PositionGetInteger(POSITION_TICKET);
+      // Price already beyond the new level: the trade ends where the group says it ends.
+      if(!Same(newSl, curSl) && !CanPlaceStop(isBuy, newSl))
+      {
+         ClosePosition(ticket, StringFormat("group SL %.2f already passed", newSl));
+         continue;
+      }
+      if(!Same(newTp, curTp) && newTp > 0.0 && (isBuy ? bid >= newTp : ask <= newTp))
+      {
+         ClosePosition(ticket, StringFormat("group TP %.2f already reached", newTp));
+         continue;
+      }
+      if(trade.PositionModify(ticket, newSl, newTp))
+         PrintFormat("Update %s ticket=%I64u: SL %.2f -> %.2f, TP %.2f -> %.2f",
+                     sKey[i], ticket, curSl, newSl, curTp, newTp);
+      else
+         PrintFormat("Update FAILED %s ticket=%I64u: %u %s", sKey[i], ticket,
+                     trade.ResultRetcode(), trade.ResultRetcodeDescription());
+   }
+}
+
+void UpdateBreakeven(const int i)
+{
+   if(!HasPosition(i))
+   {
+      PrintFormat("Update breakeven for %s: no filled position yet — nothing to move", sKey[i]);
+      return;
+   }
+   ApplyBreakeven(i);
+   sBe[i] = true;
+   SaveState(i);
+}
+
+void UpdateCancel(const int i, const string reason)
+{
+   int deleted = 0;
+   for(int k = 0; k < sCount[i]; k++)
+      if(OrderSelect(sTickets[i][k]) && DeleteUnfilled(sTickets[i][k], reason))
+         deleted++;
+   PrintFormat("Update %s for %s: deleted %d waiting orders", reason, sKey[i], deleted);
+}
+
+void UpdateClose(const int i)
+{
+   UpdateCancel(i, "group_close");
+   for(int k = 0; k < sCount[i]; k++)
+      if(SelectPositionById(sTickets[i][k]))
+         ClosePosition((ulong)PositionGetInteger(POSITION_TICKET), "group: close " + sKey[i]);
 }
 
 // ---------------------------------------------------------------- Breakeven

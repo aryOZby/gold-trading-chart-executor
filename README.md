@@ -30,6 +30,19 @@ The listener writes each signal to MT5 `Common\Files\gt_signals\<chat_id>_<messa
 
 Counters (`gt_count\<account>\`), breakeven tracking (`gt_state\<account>\`), and the journal (`gt_journal\<account>\`) are kept per account as well.
 
+## Follow-up messages
+
+When the group writes about a signal it already posted, the listener sends an update file (`"type": "update"`) naming that signal, and the EA applies it to that signal's positions and orders only:
+
+| Group message (examples) | Action | What the EA does |
+|---|---|---|
+| `Mistake SL 3557`, `SL MOVE 3563`, `New TP3 3530`, an edited signal | `levels` | Moves the SL of every leg and the TP of the matching `tp<row>` legs. The breakeven trigger follows its TP row. Max SL distance applies, measured from each leg's entry. An SL already at entry or in profit is never moved back into a loss. If price is already past the new SL or TP, the leg is closed. |
+| `Move SL to entry`, `SL to BE` | `breakeven` | Same as the strategy breakeven, right away. |
+| `Close now`, `Close all trades` | `close` | Closes the positions and deletes the waiting orders. |
+| `Cancel the limit`, `Delete pending orders` | `cancel` | Deletes the waiting orders; open positions stay. |
+
+Status lines such as `TP1 HIT 30+ PIPS` or `I'M STILL HOLDING` are not updates. An update for a signal this account did not open is recorded in `skipped\<account>\`.
+
 ## Strategies
 
 | # | Entry | Positions | Take-profits | Move SL to entry |
