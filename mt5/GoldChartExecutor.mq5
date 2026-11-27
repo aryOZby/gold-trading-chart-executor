@@ -998,18 +998,31 @@ void HandleSignal(const string name)
       Skip(name, "already opened");
       return;
    }
-   string sameAs;
-   double prevSl;
+   // Groups delete a mistyped signal and post it again within seconds: the newest message
+   // holds the right levels, so the trades already open take them over.
+   string sameAs = "";
+   string why = "";
+   double prevSl = 0.0;
    double prevTps[];
-   if(OpenedBefore(slot, isBuy, zoneLow, zoneHigh, sameAs, prevSl, prevTps))
+   string replaces = JsonValue(js, "replaces");
+   if(replaces != "")
    {
-      // Groups delete a mistyped signal and post it again within seconds: the newest message
-      // holds the right levels, so the trades already open take them over.
+      string original = IntegerToString(slot) + "-" + replaces;
+      if(StateIndex(original) >= 0)
+      {
+         OpenedLevels(original, prevSl, prevTps);
+         sameAs = original;
+         why = "the group deleted it and posted this instead";
+      }
+   }
+   if(sameAs == "" && OpenedBefore(slot, isBuy, zoneLow, zoneHigh, sameAs, prevSl, prevTps))
+      why = StringFormat("%s %.2f-%.2f within %d hours", side, zoneLow, zoneHigh, InpDuplicateHours);
+   if(sameAs != "")
+   {
       int prev = StateIndex(sameAs);
       if(prev < 0 || InpDryRun)
       {
-         Skip(name, StringFormat("same signal as %s (%s %s %.2f-%.2f within %d hours) — never traded twice",
-                                 sameAs, who, side, zoneLow, zoneHigh, InpDuplicateHours));
+         Skip(name, StringFormat("same signal as %s (%s, %s) — never traded twice", sameAs, who, why));
          return;
       }
       double newSl = sl;
@@ -1018,10 +1031,10 @@ void HandleSignal(const string name)
          PrintFormat("Re-post %s: SL %.2f is on the wrong side of entry %.2f — SL left as it is", key, sl, entry);
          newSl = prevSl;
       }
-      PrintFormat("Re-post %s from %s is the same signal as %s — not opened again; its trades take SL %.2f and the new TPs",
-                  key, who, sameAs, newSl);
+      PrintFormat("Re-post %s from %s is the same signal as %s (%s) — not opened again; its trades take SL %.2f and the new TPs",
+                  key, who, sameAs, why, newSl);
       ApplyLevels(prev, newSl, prevSl, tps, prevTps);
-      RecordOpened(slot, isBuy, zoneLow, zoneHigh, sameAs, newSl, tps);
+      RecordOpened(slot, isBuy, zoneLow, zoneHigh, sameAs, newSl, tps, key);
       Archive(name, DONE_DIR);
       return;
    }
@@ -1113,7 +1126,7 @@ void HandleSignal(const string name)
       return;
    }
    SaveTradeNumber(slot, number);
-   RecordOpened(slot, isBuy, zoneLow, zoneHigh, key, sl, tps);
+   RecordOpened(slot, isBuy, zoneLow, zoneHigh, key, sl, tps, "");
    SaveState(st);
    PrintFormat("Opened [%s] %s: %d/%d legs, lot=%.2f, breakeven-at=%.2f",
                comment, key, sCount[st], ArraySize(rows), volume, trigger);
@@ -1169,16 +1182,65 @@ string OpenedLog()
    return STATE_DIR + "opened.csv";
 }
 
-// sl / tps are the levels the trades of `key` now have.
+// sl / tps are the levels the trades of `key` now have; `repost` is the message that set them
+// when it was a re-post of `key`.
 void RecordOpened(const int slot, const bool isBuy, const double zoneLow, const double zoneHigh,
-                  const string key, const double sl, const double &tps[])
+                  const string key, const double sl, const double &tps[], const string repost)
 {
    string list = "";
    for(int r = 0; r < ArraySize(tps); r++)
       list += (r > 0 ? ";" : "") + DoubleToString(tps[r], _Digits);
-   AppendCsv(OpenedLog(), "gmt,slot,side,zone_low,zone_high,signal,sl,tps",
-             StringFormat("%I64d,%d,%s,%.2f,%.2f,%s,%.2f,%s", (long)TimeGMT(), slot, (isBuy ? "BUY" : "SELL"),
-                          zoneLow, zoneHigh, key, sl, list));
+   AppendCsv(OpenedLog(), "gmt,slot,side,zone_low,zone_high,signal,sl,tps,repost",
+             StringFormat("%I64d,%d,%s,%.2f,%.2f,%s,%.2f,%s,%s", (long)TimeGMT(), slot, (isBuy ? "BUY" : "SELL"),
+                          zoneLow, zoneHigh, key, sl, list, repost));
+}
+
+void ReadLevels(const string &cols[], const int n, double &sl, double &tps[])
+{
+   sl = 0.0;
+   ArrayResize(tps, 0);
+   if(n < 8)
+      return;
+   sl = StringToDouble(cols[6]);
+   string list = cols[7];
+   StringReplace(list, ";", ",");
+   ParsePrices(list, tps);
+}
+
+// The latest levels recorded for the trades of `key`.
+bool OpenedLevels(const string key, double &sl, double &tps[])
+{
+   sl = 0.0;
+   ArrayResize(tps, 0);
+   string lines[];
+   if(!ReadLines(OpenedLog(), lines))
+      return false;
+   for(int l = ArraySize(lines) - 1; l >= 1; l--)
+   {
+      string cols[];
+      int n = StringSplit(lines[l], ',', cols);
+      if(n >= 6 && cols[5] == key)
+      {
+         ReadLevels(cols, n, sl, tps);
+         return true;
+      }
+   }
+   return false;
+}
+
+// Follow-ups for a re-post (replies to it, edits of it) belong to the trades of the original.
+string OriginalOf(const string repost)
+{
+   string lines[];
+   if(!ReadLines(OpenedLog(), lines))
+      return "";
+   for(int l = ArraySize(lines) - 1; l >= 1; l--)
+   {
+      string cols[];
+      if(StringSplit(lines[l], ',', cols) >= 9 && cols[8] == repost)
+         return cols[5];
+   }
+   return "";
 }
 
 bool OpenedBefore(const int slot, const bool isBuy, const double zoneLow, const double zoneHigh,
@@ -1209,13 +1271,7 @@ bool OpenedBefore(const int slot, const bool isBuy, const double zoneLow, const 
          MathAbs(StringToDouble(cols[4]) - zoneHigh) <= tolerance)
       {
          sameAs = cols[5];
-         if(n >= 8)
-         {
-            prevSl = StringToDouble(cols[6]);
-            string list = cols[7];
-            StringReplace(list, ";", ",");
-            ParsePrices(list, prevTps);
-         }
+         ReadLevels(cols, n, prevSl, prevTps);
          return true;
       }
    }
@@ -1238,6 +1294,12 @@ void HandleUpdate(const string name, const string &js, const long chatId)
    }
    string key = IntegerToString(slot) + "-" + target;
    int i = StateIndex(key);
+   if(i < 0)
+   {
+      string original = OriginalOf(key);
+      if(original != "")
+         i = StateIndex(original);
+   }
    if(i < 0)
    {
       // The signal itself is still waiting in the folder; act once it has been opened.
