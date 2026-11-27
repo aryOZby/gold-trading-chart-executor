@@ -1,5 +1,5 @@
 #property copyright "Gold Trading"
-#property version   "3.94"
+#property version   "3.95"
 #property description "Chart Executor: reads listener signals, strategies 1-6, breakeven, 50-pip guard, Friday close"
 
 #include <Trade/Trade.mqh>
@@ -52,6 +52,7 @@ input int    InpSafetyPips        = 50;   // Emergency SL/TP distance (pips)
 input int    InpSafetyDelaySec    = 5;    // Seconds before emergency SL/TP
 input int    InpMaxSlPips         = 300;  // Max SL distance from entry (pips, 0 = no limit)
 input bool   InpMaxSlSkip         = false; // Beyond max SL: true = skip signal, false = cap SL
+input int    InpDuplicateHours    = 24;   // Same group + side + entry zone again within (hours) = not opened
 input int    InpFridayCloseHour   = 23;   // Friday close hour (Israel time)
 input int    InpFridayCloseMinute = 30;   // Friday close minute (Israel time)
 input int    InpMaxSignalAgeSec   = 300;  // Ignore signals older than (seconds)
@@ -996,6 +997,13 @@ void HandleSignal(const string name)
       Skip(name, "already opened");
       return;
    }
+   string sameAs;
+   if(OpenedBefore(slot, isBuy, zoneLow, zoneHigh, sameAs))
+   {
+      Skip(name, StringFormat("same signal as %s (%s %s %.2f-%.2f within %d hours) — never traded twice",
+                              sameAs, who, side, zoneLow, zoneHigh, InpDuplicateHours));
+      return;
+   }
    int maxOpen = SlotMax(slot);
    if(maxOpen > 0)
    {
@@ -1084,6 +1092,7 @@ void HandleSignal(const string name)
       return;
    }
    SaveTradeNumber(slot, number);
+   RecordOpened(slot, isBuy, zoneLow, zoneHigh, key);
    SaveState(st);
    PrintFormat("Opened [%s] %s: %d/%d legs, lot=%.2f, breakeven-at=%.2f",
                comment, key, sCount[st], ArraySize(rows), volume, trigger);
@@ -1128,6 +1137,51 @@ ulong OpenLeg(const bool isBuy, const string entryType, const double volume,
       return 0;
    }
    return trade.ResultOrder();
+}
+
+// ---------------------------------------------------------------- Duplicate signals
+
+// Every signal this account opened. A group re-posting the same signal as a new message
+// (same side and entry zone, e.g. with a corrected SL) must never open a second trade.
+string OpenedLog()
+{
+   return STATE_DIR + "opened.csv";
+}
+
+void RecordOpened(const int slot, const bool isBuy, const double zoneLow, const double zoneHigh,
+                  const string key)
+{
+   AppendCsv(OpenedLog(), "gmt,slot,side,zone_low,zone_high,signal",
+             StringFormat("%I64d,%d,%s,%.2f,%.2f,%s", (long)TimeGMT(), slot, (isBuy ? "BUY" : "SELL"),
+                          zoneLow, zoneHigh, key));
+}
+
+bool OpenedBefore(const int slot, const bool isBuy, const double zoneLow, const double zoneHigh,
+                  string &sameAs)
+{
+   if(InpDuplicateHours <= 0)
+      return false;
+   string lines[];
+   if(!ReadLines(OpenedLog(), lines))
+      return false;
+   long since = (long)TimeGMT() - (long)InpDuplicateHours * 3600;
+   string side = isBuy ? "BUY" : "SELL";
+   for(int l = ArraySize(lines) - 1; l >= 1; l--)
+   {
+      string cols[];
+      if(StringSplit(lines[l], ',', cols) < 6)
+         continue;
+      if(StringToInteger(cols[0]) < since)
+         break;
+      if((int)StringToInteger(cols[1]) != slot || cols[2] != side)
+         continue;
+      if(MathAbs(StringToDouble(cols[3]) - zoneLow) < 0.005 && MathAbs(StringToDouble(cols[4]) - zoneHigh) < 0.005)
+      {
+         sameAs = cols[5];
+         return true;
+      }
+   }
+   return false;
 }
 
 // ---------------------------------------------------------------- Follow-up messages
