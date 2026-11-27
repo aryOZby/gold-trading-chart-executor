@@ -1,5 +1,5 @@
 #property copyright "Gold Trading"
-#property version   "3.96"
+#property version   "3.97"
 #property description "Chart Executor: reads listener signals, strategies 1-6, breakeven, 50-pip guard, Friday close"
 
 #include <Trade/Trade.mqh>
@@ -999,10 +999,30 @@ void HandleSignal(const string name)
       return;
    }
    string sameAs;
-   if(OpenedBefore(slot, isBuy, zoneLow, zoneHigh, sameAs))
+   double prevSl;
+   double prevTps[];
+   if(OpenedBefore(slot, isBuy, zoneLow, zoneHigh, sameAs, prevSl, prevTps))
    {
-      Skip(name, StringFormat("same signal as %s (%s %s %.2f-%.2f within %d hours) — never traded twice",
-                              sameAs, who, side, zoneLow, zoneHigh, InpDuplicateHours));
+      // Groups delete a mistyped signal and post it again within seconds: the newest message
+      // holds the right levels, so the trades already open take them over.
+      int prev = StateIndex(sameAs);
+      if(prev < 0 || InpDryRun)
+      {
+         Skip(name, StringFormat("same signal as %s (%s %s %.2f-%.2f within %d hours) — never traded twice",
+                                 sameAs, who, side, zoneLow, zoneHigh, InpDuplicateHours));
+         return;
+      }
+      double newSl = sl;
+      if((isBuy && sl >= entry) || (!isBuy && sl <= entry))
+      {
+         PrintFormat("Re-post %s: SL %.2f is on the wrong side of entry %.2f — SL left as it is", key, sl, entry);
+         newSl = prevSl;
+      }
+      PrintFormat("Re-post %s from %s is the same signal as %s — not opened again; its trades take SL %.2f and the new TPs",
+                  key, who, sameAs, newSl);
+      ApplyLevels(prev, newSl, prevSl, tps, prevTps);
+      RecordOpened(slot, isBuy, zoneLow, zoneHigh, sameAs, newSl, tps);
+      Archive(name, DONE_DIR);
       return;
    }
    int maxOpen = SlotMax(slot);
@@ -1093,7 +1113,7 @@ void HandleSignal(const string name)
       return;
    }
    SaveTradeNumber(slot, number);
-   RecordOpened(slot, isBuy, zoneLow, zoneHigh, key);
+   RecordOpened(slot, isBuy, zoneLow, zoneHigh, key, sl, tps);
    SaveState(st);
    PrintFormat("Opened [%s] %s: %d/%d legs, lot=%.2f, breakeven-at=%.2f",
                comment, key, sCount[st], ArraySize(rows), volume, trigger);
@@ -1149,17 +1169,23 @@ string OpenedLog()
    return STATE_DIR + "opened.csv";
 }
 
+// sl / tps are the levels the trades of `key` now have.
 void RecordOpened(const int slot, const bool isBuy, const double zoneLow, const double zoneHigh,
-                  const string key)
+                  const string key, const double sl, const double &tps[])
 {
-   AppendCsv(OpenedLog(), "gmt,slot,side,zone_low,zone_high,signal",
-             StringFormat("%I64d,%d,%s,%.2f,%.2f,%s", (long)TimeGMT(), slot, (isBuy ? "BUY" : "SELL"),
-                          zoneLow, zoneHigh, key));
+   string list = "";
+   for(int r = 0; r < ArraySize(tps); r++)
+      list += (r > 0 ? ";" : "") + DoubleToString(tps[r], _Digits);
+   AppendCsv(OpenedLog(), "gmt,slot,side,zone_low,zone_high,signal,sl,tps",
+             StringFormat("%I64d,%d,%s,%.2f,%.2f,%s,%.2f,%s", (long)TimeGMT(), slot, (isBuy ? "BUY" : "SELL"),
+                          zoneLow, zoneHigh, key, sl, list));
 }
 
 bool OpenedBefore(const int slot, const bool isBuy, const double zoneLow, const double zoneHigh,
-                  string &sameAs)
+                  string &sameAs, double &prevSl, double &prevTps[])
 {
+   prevSl = 0.0;
+   ArrayResize(prevTps, 0);
    if(InpDuplicateHours <= 0)
       return false;
    string lines[];
@@ -1172,7 +1198,8 @@ bool OpenedBefore(const int slot, const bool isBuy, const double zoneLow, const 
    for(int l = ArraySize(lines) - 1; l >= 1; l--)
    {
       string cols[];
-      if(StringSplit(lines[l], ',', cols) < 6)
+      int n = StringSplit(lines[l], ',', cols);
+      if(n < 6)
          continue;
       if(StringToInteger(cols[0]) < since)
          break;
@@ -1182,6 +1209,13 @@ bool OpenedBefore(const int slot, const bool isBuy, const double zoneLow, const 
          MathAbs(StringToDouble(cols[4]) - zoneHigh) <= tolerance)
       {
          sameAs = cols[5];
+         if(n >= 8)
+         {
+            prevSl = StringToDouble(cols[6]);
+            string list = cols[7];
+            StringReplace(list, ";", ",");
+            ParsePrices(list, prevTps);
+         }
          return true;
       }
    }
@@ -1259,12 +1293,16 @@ bool Same(const double a, const double b)
 
 void UpdateLevels(const int i, const string &js)
 {
-   bool isBuy = sSide[i] > 0;
-   double sl = StringToDouble(JsonValue(js, "sl"));
-   double oldSl = StringToDouble(JsonValue(js, "old_sl"));
    double tps[], oldTps[];
    ParsePrices(JsonValue(js, "tps"), tps);
    ParsePrices(JsonValue(js, "old_tps"), oldTps);
+   ApplyLevels(i, StringToDouble(JsonValue(js, "sl")), StringToDouble(JsonValue(js, "old_sl")), tps, oldTps);
+}
+
+// Levels are row-aligned with the signal's TPs; old* are the levels the trades were given.
+void ApplyLevels(const int i, const double sl, const double oldSl, const double &tps[], const double &oldTps[])
+{
+   bool isBuy = sSide[i] > 0;
    bool slChanged = sl > 0.0 && !Same(sl, oldSl);
    int rows = MathMin(ArraySize(tps), ArraySize(oldTps));
 
