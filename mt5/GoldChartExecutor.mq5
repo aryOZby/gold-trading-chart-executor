@@ -1,5 +1,5 @@
 #property copyright "Gold Trading"
-#property version   "3.95"
+#property version   "3.96"
 #property description "Chart Executor: reads listener signals, strategies 1-6, breakeven, 50-pip guard, Friday close"
 
 #include <Trade/Trade.mqh>
@@ -53,6 +53,7 @@ input int    InpSafetyDelaySec    = 5;    // Seconds before emergency SL/TP
 input int    InpMaxSlPips         = 300;  // Max SL distance from entry (pips, 0 = no limit)
 input bool   InpMaxSlSkip         = false; // Beyond max SL: true = skip signal, false = cap SL
 input int    InpDuplicateHours    = 24;   // Same group + side + entry zone again within (hours) = not opened
+input int    InpDuplicatePips     = 50;   // Entry zone counts as the same within (pips, 0 = exact)
 input int    InpFridayCloseHour   = 23;   // Friday close hour (Israel time)
 input int    InpFridayCloseMinute = 30;   // Friday close minute (Israel time)
 input int    InpMaxSignalAgeSec   = 300;  // Ignore signals older than (seconds)
@@ -1165,6 +1166,8 @@ bool OpenedBefore(const int slot, const bool isBuy, const double zoneLow, const 
    if(!ReadLines(OpenedLog(), lines))
       return false;
    long since = (long)TimeGMT() - (long)InpDuplicateHours * 3600;
+   // A re-post often nudges the zone too (3580-3583 -> 3579-3582).
+   double tolerance = MathMax(InpDuplicatePips * InpPipSize, 0.005);
    string side = isBuy ? "BUY" : "SELL";
    for(int l = ArraySize(lines) - 1; l >= 1; l--)
    {
@@ -1175,7 +1178,8 @@ bool OpenedBefore(const int slot, const bool isBuy, const double zoneLow, const 
          break;
       if((int)StringToInteger(cols[1]) != slot || cols[2] != side)
          continue;
-      if(MathAbs(StringToDouble(cols[3]) - zoneLow) < 0.005 && MathAbs(StringToDouble(cols[4]) - zoneHigh) < 0.005)
+      if(MathAbs(StringToDouble(cols[3]) - zoneLow) <= tolerance &&
+         MathAbs(StringToDouble(cols[4]) - zoneHigh) <= tolerance)
       {
          sameAs = cols[5];
          return true;
