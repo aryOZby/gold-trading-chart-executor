@@ -68,8 +68,8 @@ All legs share the signal SL. In strategy 2 a limit leg becomes a market order w
 | 4 | GOLD SNIPER | -1001754381715 | 270104 |
 | 5 | Trade With Samder | -1002366136201 | 270105 |
 | 6 | GOLD BULLET SIGNALS | -1003186082440 | 270106 |
-| 7 | Alphabet Forex | -1002192816520 | 270107 |
-| 8 | Alphabet Free (@AlphabetFeedbackStatistical) | set from the listener log (`Subscribed alphabet_feedback ... chat_id=`) | 270108 |
+| 7 | Alphabet Free (@AlphabetForex) | -1002192816520 | 270107 |
+| 8 | Alphabet Feedback & Statistical (@AlphabetFeedbackStatistical) | -1002288229309 | 270108 |
 | 9 | Professional Traders Paid | -1001176502669 | 270109 |
 | 10 | Trading Master | -1001343378575 | 270110 |
 

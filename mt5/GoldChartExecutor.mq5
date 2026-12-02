@@ -1,5 +1,5 @@
 #property copyright "Gold Trading"
-#property version   "4.03"
+#property version   "4.04"
 #property description "Chart Executor: reads listener signals, strategies 1-6, 8 and 9, breakeven, 50-pip guard, Friday close"
 
 #include <Trade/Trade.mqh>
@@ -40,17 +40,17 @@ input int    InpStrat6 = 1;     // Strategy GOLD BULLET SIGNALS (1-9)
 input long   InpChat6  = -1003186082440; // Chat id GOLD BULLET SIGNALS
 input int    InpMax6   = 0;     // Max open trades GOLD BULLET SIGNALS (0 = unlimited)
 
-input bool   InpTrade7 = false; // Trade Alphabet Forex
-input double InpLot7   = 0.01;  // Lot Alphabet Forex
-input int    InpStrat7 = 6;     // Strategy Alphabet Forex (1-9)
-input long   InpChat7  = -1002192816520; // Chat id Alphabet Forex
-input int    InpMax7   = 0;     // Max open trades Alphabet Forex (0 = unlimited)
+input bool   InpTrade7 = false; // Trade Alphabet Free
+input double InpLot7   = 0.01;  // Lot Alphabet Free
+input int    InpStrat7 = 6;     // Strategy Alphabet Free (1-9)
+input long   InpChat7  = -1002192816520; // Chat id Alphabet Free
+input int    InpMax7   = 0;     // Max open trades Alphabet Free (0 = unlimited)
 
-input bool   InpTrade8 = false; // Trade Alphabet Free
-input double InpLot8   = 0.01;  // Lot Alphabet Free
-input int    InpStrat8 = 6;     // Strategy Alphabet Free (1-9)
-input long   InpChat8  = 0;     // Chat id Alphabet Free (from the listener log)
-input int    InpMax8   = 0;     // Max open trades Alphabet Free (0 = unlimited)
+input bool   InpTrade8 = false; // Trade Alphabet Feedback & Statistical
+input double InpLot8   = 0.01;  // Lot Alphabet Feedback & Statistical
+input int    InpStrat8 = 6;     // Strategy Alphabet Feedback & Statistical (1-9)
+input long   InpChat8  = -1002288229309; // Chat id Alphabet Feedback & Statistical
+input int    InpMax8   = 0;     // Max open trades Alphabet Feedback & Statistical (0 = unlimited)
 
 input bool   InpTrade9 = false; // Trade Professional Traders Paid
 input double InpLot9   = 0.01;  // Lot Professional Traders Paid
