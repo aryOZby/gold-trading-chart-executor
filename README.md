@@ -70,7 +70,7 @@ All legs share the signal SL. In strategy 2 a limit leg becomes a market order w
 | 7 | Alphabet Forex | -1002192816520 | 270107 |
 | 8 | Alphabet Free (@AlphabetFeedbackStatistical) | set from the listener log (`Subscribed alphabet_feedback ... chat_id=`) | 270108 |
 | 9 | Group 9 | -1001176502669 | 270109 |
-| 10 | Group 10 | -1001343378575 | 270110 |
+| 10 | Trading Master | -1001343378575 | 270110 |
 
 ## Trade journal
 

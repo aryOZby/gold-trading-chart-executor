@@ -1,5 +1,5 @@
 #property copyright "Gold Trading"
-#property version   "4.00"
+#property version   "4.01"
 #property description "Chart Executor: reads listener signals, strategies 1-6 and 8, breakeven, 50-pip guard, Friday close"
 
 #include <Trade/Trade.mqh>
@@ -58,11 +58,11 @@ input int    InpStrat9 = 1;     // Strategy Group 9 (1-8)
 input long   InpChat9  = -1001176502669; // Chat id Group 9
 input int    InpMax9   = 0;     // Max open trades Group 9 (0 = unlimited)
 
-input bool   InpTrade10 = false; // Trade Group 10
-input double InpLot10   = 0.01;  // Lot Group 10
-input int    InpStrat10 = 1;     // Strategy Group 10 (1-8)
-input long   InpChat10  = -1001343378575; // Chat id Group 10
-input int    InpMax10   = 0;     // Max open trades Group 10 (0 = unlimited)
+input bool   InpTrade10 = false; // Trade Trading Master
+input double InpLot10   = 0.01;  // Lot Trading Master
+input int    InpStrat10 = 1;     // Strategy Trading Master (1-8)
+input long   InpChat10  = -1001343378575; // Chat id Trading Master
+input int    InpMax10   = 0;     // Max open trades Trading Master (0 = unlimited)
 
 input bool   InpDryRun            = true; // Dry run (log only, no orders)
 input double InpPipSize           = 0.1;  // Pip size (XAUUSD = 0.1)
@@ -2103,7 +2103,7 @@ void ShowStatus()
       SlotStatus(7, "Alpha ", InpTrade7, InpLot7, InpStrat7),
       SlotStatus(8, "AlphaF", InpTrade8, InpLot8, InpStrat8),
       SlotStatus(9, "G9    ", InpTrade9, InpLot9, InpStrat9),
-      SlotStatus(10, "G10  ", InpTrade10, InpLot10, InpStrat10),
+      SlotStatus(10, "Master", InpTrade10, InpLot10, InpStrat10),
       "open ", IntegerToString(OurPositions()), "  tracked ", IntegerToString(ArraySize(sKey)),
       "  guard ", IntegerToString(InpSafetyPips), " pips"
    );
