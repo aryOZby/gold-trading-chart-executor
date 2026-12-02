@@ -1,5 +1,5 @@
 #property copyright "Gold Trading"
-#property version   "3.97"
+#property version   "3.98"
 #property description "Chart Executor: reads listener signals, strategies 1-6, breakeven, 50-pip guard, Friday close"
 
 #include <Trade/Trade.mqh>
@@ -46,6 +46,24 @@ input int    InpStrat7 = 6;     // Strategy Alphabet Forex (1-6)
 input long   InpChat7  = -1002192816520; // Chat id Alphabet Forex
 input int    InpMax7   = 0;     // Max open trades Alphabet Forex (0 = unlimited)
 
+input bool   InpTrade8 = false; // Trade Alphabet Feedback Statistical
+input double InpLot8   = 0.01;  // Lot Alphabet Feedback Statistical
+input int    InpStrat8 = 1;     // Strategy Alphabet Feedback Statistical (1-6)
+input long   InpChat8  = 0;     // Chat id Alphabet Feedback Statistical (from the listener log)
+input int    InpMax8   = 0;     // Max open trades Alphabet Feedback Statistical (0 = unlimited)
+
+input bool   InpTrade9 = false; // Trade Group 9
+input double InpLot9   = 0.01;  // Lot Group 9
+input int    InpStrat9 = 1;     // Strategy Group 9 (1-6)
+input long   InpChat9  = -1001176502669; // Chat id Group 9
+input int    InpMax9   = 0;     // Max open trades Group 9 (0 = unlimited)
+
+input bool   InpTrade10 = false; // Trade Group 10
+input double InpLot10   = 0.01;  // Lot Group 10
+input int    InpStrat10 = 1;     // Strategy Group 10 (1-6)
+input long   InpChat10  = -1001343378575; // Chat id Group 10
+input int    InpMax10   = 0;     // Max open trades Group 10 (0 = unlimited)
+
 input bool   InpDryRun            = true; // Dry run (log only, no orders)
 input double InpPipSize           = 0.1;  // Pip size (XAUUSD = 0.1)
 input int    InpSafetyPips        = 50;   // Emergency SL/TP distance (pips)
@@ -62,7 +80,7 @@ input int    InpDeviation         = 30;   // Deviation (points)
 input int    InpTimerMs           = 200;  // Timer ms
 
 #define MAGIC_BASE 270100
-#define SLOTS      7
+#define SLOTS      10
 #define MAX_LEGS   12
 #define SIG_DIR    "gt_signals\\"
 #define LEGACY_STATE_DIR    "gt_state\\"
@@ -119,6 +137,9 @@ bool SlotTrade(const int slot)
       case 5: return InpTrade5;
       case 6: return InpTrade6;
       case 7: return InpTrade7;
+      case 8: return InpTrade8;
+      case 9: return InpTrade9;
+      case 10: return InpTrade10;
    }
    return false;
 }
@@ -134,6 +155,9 @@ double SlotLot(const int slot)
       case 5: return InpLot5;
       case 6: return InpLot6;
       case 7: return InpLot7;
+      case 8: return InpLot8;
+      case 9: return InpLot9;
+      case 10: return InpLot10;
    }
    return 0.0;
 }
@@ -149,6 +173,9 @@ int SlotStrategy(const int slot)
       case 5: return InpStrat5;
       case 6: return InpStrat6;
       case 7: return InpStrat7;
+      case 8: return InpStrat8;
+      case 9: return InpStrat9;
+      case 10: return InpStrat10;
    }
    return 0;
 }
@@ -164,6 +191,9 @@ long SlotChat(const int slot)
       case 5: return InpChat5;
       case 6: return InpChat6;
       case 7: return InpChat7;
+      case 8: return InpChat8;
+      case 9: return InpChat9;
+      case 10: return InpChat10;
    }
    return 0;
 }
@@ -179,6 +209,9 @@ int SlotMax(const int slot)
       case 5: return InpMax5;
       case 6: return InpMax6;
       case 7: return InpMax7;
+      case 8: return InpMax8;
+      case 9: return InpMax9;
+      case 10: return InpMax10;
    }
    return 0;
 }
@@ -2067,6 +2100,9 @@ void ShowStatus()
       SlotStatus(5, "Samder", InpTrade5, InpLot5, InpStrat5),
       SlotStatus(6, "Bullet", InpTrade6, InpLot6, InpStrat6),
       SlotStatus(7, "Alpha ", InpTrade7, InpLot7, InpStrat7),
+      SlotStatus(8, "AlphaF", InpTrade8, InpLot8, InpStrat8),
+      SlotStatus(9, "G9    ", InpTrade9, InpLot9, InpStrat9),
+      SlotStatus(10, "G10  ", InpTrade10, InpLot10, InpStrat10),
       "open ", IntegerToString(OurPositions()), "  tracked ", IntegerToString(ArraySize(sKey)),
       "  guard ", IntegerToString(InpSafetyPips), " pips"
    );
