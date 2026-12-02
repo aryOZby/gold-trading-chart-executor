@@ -1,5 +1,5 @@
 #property copyright "Gold Trading"
-#property version   "3.98"
+#property version   "3.99"
 #property description "Chart Executor: reads listener signals, strategies 1-6, breakeven, 50-pip guard, Friday close"
 
 #include <Trade/Trade.mqh>
@@ -46,11 +46,11 @@ input int    InpStrat7 = 6;     // Strategy Alphabet Forex (1-6)
 input long   InpChat7  = -1002192816520; // Chat id Alphabet Forex
 input int    InpMax7   = 0;     // Max open trades Alphabet Forex (0 = unlimited)
 
-input bool   InpTrade8 = false; // Trade Alphabet Feedback Statistical
-input double InpLot8   = 0.01;  // Lot Alphabet Feedback Statistical
-input int    InpStrat8 = 1;     // Strategy Alphabet Feedback Statistical (1-6)
-input long   InpChat8  = 0;     // Chat id Alphabet Feedback Statistical (from the listener log)
-input int    InpMax8   = 0;     // Max open trades Alphabet Feedback Statistical (0 = unlimited)
+input bool   InpTrade8 = false; // Trade Alphabet Free
+input double InpLot8   = 0.01;  // Lot Alphabet Free
+input int    InpStrat8 = 6;     // Strategy Alphabet Free (1-6)
+input long   InpChat8  = 0;     // Chat id Alphabet Free (from the listener log)
+input int    InpMax8   = 0;     // Max open trades Alphabet Free (0 = unlimited)
 
 input bool   InpTrade9 = false; // Trade Group 9
 input double InpLot9   = 0.01;  // Lot Group 9
