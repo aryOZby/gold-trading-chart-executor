@@ -1,66 +1,66 @@
 #property copyright "Gold Trading"
-#property version   "4.02"
-#property description "Chart Executor: reads listener signals, strategies 1-6 and 8, breakeven, 50-pip guard, Friday close"
+#property version   "4.03"
+#property description "Chart Executor: reads listener signals, strategies 1-6, 8 and 9, breakeven, 50-pip guard, Friday close"
 
 #include <Trade/Trade.mqh>
 
 input bool   InpTrade1 = false; // Trade VIP SIGNALS ROOM
 input double InpLot1   = 0.01;  // Lot VIP SIGNALS ROOM
-input int    InpStrat1 = 1;     // Strategy VIP SIGNALS ROOM (1-8)
+input int    InpStrat1 = 1;     // Strategy VIP SIGNALS ROOM (1-9)
 input long   InpChat1  = -1002001216034; // Chat id VIP SIGNALS ROOM
 input int    InpMax1   = 0;     // Max open trades VIP SIGNALS ROOM (0 = unlimited)
 
 input bool   InpTrade2 = false; // Trade Technical Pips
 input double InpLot2   = 0.01;  // Lot Technical Pips
-input int    InpStrat2 = 1;     // Strategy Technical Pips (1-8)
+input int    InpStrat2 = 1;     // Strategy Technical Pips (1-9)
 input long   InpChat2  = -1001569906975; // Chat id Technical Pips
 input int    InpMax2   = 0;     // Max open trades Technical Pips (0 = unlimited)
 
 input bool   InpTrade3 = false; // Trade profit__kings
 input double InpLot3   = 0.01;  // Lot profit__kings
-input int    InpStrat3 = 2;     // Strategy profit__kings (1-8)
+input int    InpStrat3 = 2;     // Strategy profit__kings (1-9)
 input long   InpChat3  = -1002984909577; // Chat id profit__kings
 input int    InpMax3   = 0;     // Max open trades profit__kings (0 = unlimited)
 
 input bool   InpTrade4 = false; // Trade GOLD SNIPER
 input double InpLot4   = 0.01;  // Lot GOLD SNIPER
-input int    InpStrat4 = 3;     // Strategy GOLD SNIPER (1-8)
+input int    InpStrat4 = 3;     // Strategy GOLD SNIPER (1-9)
 input long   InpChat4  = -1001754381715; // Chat id GOLD SNIPER
 input int    InpMax4   = 0;     // Max open trades GOLD SNIPER (0 = unlimited)
 
 input bool   InpTrade5 = false; // Trade Trade With Samder
 input double InpLot5   = 0.01;  // Lot Trade With Samder
-input int    InpStrat5 = 1;     // Strategy Trade With Samder (1-8)
+input int    InpStrat5 = 1;     // Strategy Trade With Samder (1-9)
 input long   InpChat5  = -1002366136201; // Chat id Trade With Samder
 input int    InpMax5   = 0;     // Max open trades Trade With Samder (0 = unlimited)
 
 input bool   InpTrade6 = false; // Trade GOLD BULLET SIGNALS
 input double InpLot6   = 0.01;  // Lot GOLD BULLET SIGNALS
-input int    InpStrat6 = 1;     // Strategy GOLD BULLET SIGNALS (1-8)
+input int    InpStrat6 = 1;     // Strategy GOLD BULLET SIGNALS (1-9)
 input long   InpChat6  = -1003186082440; // Chat id GOLD BULLET SIGNALS
 input int    InpMax6   = 0;     // Max open trades GOLD BULLET SIGNALS (0 = unlimited)
 
 input bool   InpTrade7 = false; // Trade Alphabet Forex
 input double InpLot7   = 0.01;  // Lot Alphabet Forex
-input int    InpStrat7 = 6;     // Strategy Alphabet Forex (1-8)
+input int    InpStrat7 = 6;     // Strategy Alphabet Forex (1-9)
 input long   InpChat7  = -1002192816520; // Chat id Alphabet Forex
 input int    InpMax7   = 0;     // Max open trades Alphabet Forex (0 = unlimited)
 
 input bool   InpTrade8 = false; // Trade Alphabet Free
 input double InpLot8   = 0.01;  // Lot Alphabet Free
-input int    InpStrat8 = 6;     // Strategy Alphabet Free (1-8)
+input int    InpStrat8 = 6;     // Strategy Alphabet Free (1-9)
 input long   InpChat8  = 0;     // Chat id Alphabet Free (from the listener log)
 input int    InpMax8   = 0;     // Max open trades Alphabet Free (0 = unlimited)
 
 input bool   InpTrade9 = false; // Trade Professional Traders Paid
 input double InpLot9   = 0.01;  // Lot Professional Traders Paid
-input int    InpStrat9 = 1;     // Strategy Professional Traders Paid (1-8)
+input int    InpStrat9 = 1;     // Strategy Professional Traders Paid (1-9)
 input long   InpChat9  = -1001176502669; // Chat id Professional Traders Paid
 input int    InpMax9   = 0;     // Max open trades Professional Traders Paid (0 = unlimited)
 
 input bool   InpTrade10 = false; // Trade Trading Master
 input double InpLot10   = 0.01;  // Lot Trading Master
-input int    InpStrat10 = 1;     // Strategy Trading Master (1-8)
+input int    InpStrat10 = 1;     // Strategy Trading Master (1-9)
 input long   InpChat10  = -1001343378575; // Chat id Trading Master
 input int    InpMax10   = 0;     // Max open trades Trading Master (0 = unlimited)
 
@@ -228,8 +228,8 @@ int ClampStrategy(const int value)
 {
    if(value < 1)
       return 1;
-   if(value > 8)
-      return 8;
+   if(value > 9)
+      return 9;
    return value;
 }
 
@@ -747,6 +747,7 @@ bool GetStrategy(const int id, int &entry, int &take, int &count, int &be, int &
       case 5: entry = 0; take = 1; count = 3; be = 1; beIdx = 3; return true; // double #XAUUSD header
       case 6: entry = 0; take = 1; count = 1; be = 0; beIdx = 1; return true; // XAUUSD Sell : 4070.40 / single TP
       case 8: entry = 0; take = 1; count = 2; be = 1; beIdx = 2; return true; // XAUUSD SELL 3630 OR 3633, TP¹-TP⁶
+      case 9: entry = 0; take = 1; count = 2; be = 1; beIdx = 2; return true; // strategy 1 with the last 2 TPs, to compare with 1
    }
    return false;
 }

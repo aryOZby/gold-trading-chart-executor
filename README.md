@@ -54,6 +54,7 @@ Status lines such as `TP1 HIT 30+ PIPS` or `I'M STILL HOLDING` are not updates. 
 | 5 | Market | 3 | Last 3 TP rows | After the 3rd TP from the end |
 | 6 | Market | 1 | The TP row (last row if there are several) | — (single position) |
 | 8 | Market | 2 | Last 2 TP rows (`XAUUSD SELL 3630 OR 3633`, `TP¹`…`TP⁶`, `SL_3642`) | After the 2nd TP from the end |
+| 9 | Market | 2 | Last 2 TP rows (strategy 1 with 2 positions instead of 3, to compare the two) | After the 2nd TP from the end |
 
 All legs share the signal SL. In strategy 2 a limit leg becomes a market order when price is already at or past the entry. Strategy 3 never does: it places a limit when price still has to come to the entry, and a stop order at the entry when price is already better, so every leg opens at the signal price. Only when price is within the broker's minimum stop distance of the entry does it open at market.
 
