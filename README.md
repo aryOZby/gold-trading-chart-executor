@@ -69,9 +69,10 @@ All legs share the signal SL. In strategy 2 a limit leg becomes a market order w
 | 5 | Trade With Samder | -1002366136201 | 270105 |
 | 6 | GOLD BULLET SIGNALS | -1003186082440 | 270106 |
 | 7 | Alphabet Free (@AlphabetForex) | -1002192816520 | 270107 |
-| 8 | Alphabet Feedback & Statistical (@AlphabetFeedbackStatistical) | -1002288229309 | 270108 |
 | 9 | Professional Traders Paid | -1001176502669 | 270109 |
 | 10 | Trading Master | -1001343378575 | 270110 |
+
+Slot 8 is not used: it has no Inputs and receives no signals; slots 9 and 10 keep their numbers and magics.
 
 ## Trade journal
 
@@ -93,6 +94,7 @@ They only touch positions and orders with this EA's magics.
 | Breakeven | Once at least one leg has filled, when price touches the strategy's breakeven TP, every open leg of that signal gets SL = its entry price and any unfilled order is deleted. If the broker refuses the stop, the leg is closed. Tracking survives EA restarts (`gt_state\<account>\`). |
 | SL too far | A signal SL more than `Max SL distance` (default 300 pips, 30.00 on XAUUSD) from where the order opens — the market price for market entries, the order price for pending ones — is capped to that distance, or the signal is skipped when `Beyond max SL` is set to skip. Guards against a mistyped SL (3657 for 3557). `0` turns it off. |
 | Duplicate signal | A signal from the same group with the same side and entry zone (each end within `Duplicate pips`, default 50 = 5.00 on XAUUSD; `0` = exact) as one this account opened within `Duplicate hours` (default 24) is never opened again, even when its SL or TPs differ or the first trade has already closed. Groups often delete a mistyped signal and post it again within seconds, so while the first trade is still open the re-post's SL and TPs are applied to it, the same way as a follow-up `levels` update (max SL distance applies; an SL at entry or in profit is not moved back). The same happens, whatever the entry zone, when the listener saw the group delete the first signal (`replaces` in the signal file). Follow-ups that reply to the re-post act on the first trade's legs. Other signals of that group and other groups open as usual. Opened signals are listed in `gt_state\<account>\opened.csv`. `0` turns it off. |
+| Same chat id twice | Signals of a chat go to the first slot with that Chat id. A later slot with the same Chat id receives nothing; the EA raises an alert when it starts and the chart line of that slot says so until its Chat id is fixed in Inputs. |
 | Missing SL/TP | A position without SL or TP for more than 5 seconds gets SL and TP 50 pips (5.00 on XAUUSD) from its open price. If price is already beyond that stop, the position is closed. |
 | Friday close | From Friday 23:30 Israel time until Monday 00:00 Israel, all positions are closed, pending orders deleted, and new signals are refused. Israel summer/winter time is calculated in the EA. |
 | Stale signals | Signals older than 5 minutes are not opened. |

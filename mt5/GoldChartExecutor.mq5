@@ -1,5 +1,5 @@
 #property copyright "Gold Trading"
-#property version   "4.04"
+#property version   "4.05"
 #property description "Chart Executor: reads listener signals, strategies 1-6, 8 and 9, breakeven, 50-pip guard, Friday close"
 
 #include <Trade/Trade.mqh>
@@ -45,12 +45,6 @@ input double InpLot7   = 0.01;  // Lot Alphabet Free
 input int    InpStrat7 = 6;     // Strategy Alphabet Free (1-9)
 input long   InpChat7  = -1002192816520; // Chat id Alphabet Free
 input int    InpMax7   = 0;     // Max open trades Alphabet Free (0 = unlimited)
-
-input bool   InpTrade8 = false; // Trade Alphabet Feedback & Statistical
-input double InpLot8   = 0.01;  // Lot Alphabet Feedback & Statistical
-input int    InpStrat8 = 6;     // Strategy Alphabet Feedback & Statistical (1-9)
-input long   InpChat8  = -1002288229309; // Chat id Alphabet Feedback & Statistical
-input int    InpMax8   = 0;     // Max open trades Alphabet Feedback & Statistical (0 = unlimited)
 
 input bool   InpTrade9 = false; // Trade Professional Traders Paid
 input double InpLot9   = 0.01;  // Lot Professional Traders Paid
@@ -137,7 +131,6 @@ bool SlotTrade(const int slot)
       case 5: return InpTrade5;
       case 6: return InpTrade6;
       case 7: return InpTrade7;
-      case 8: return InpTrade8;
       case 9: return InpTrade9;
       case 10: return InpTrade10;
    }
@@ -155,7 +148,6 @@ double SlotLot(const int slot)
       case 5: return InpLot5;
       case 6: return InpLot6;
       case 7: return InpLot7;
-      case 8: return InpLot8;
       case 9: return InpLot9;
       case 10: return InpLot10;
    }
@@ -173,7 +165,6 @@ int SlotStrategy(const int slot)
       case 5: return InpStrat5;
       case 6: return InpStrat6;
       case 7: return InpStrat7;
-      case 8: return InpStrat8;
       case 9: return InpStrat9;
       case 10: return InpStrat10;
    }
@@ -191,7 +182,6 @@ long SlotChat(const int slot)
       case 5: return InpChat5;
       case 6: return InpChat6;
       case 7: return InpChat7;
-      case 8: return InpChat8;
       case 9: return InpChat9;
       case 10: return InpChat10;
    }
@@ -209,7 +199,6 @@ int SlotMax(const int slot)
       case 5: return InpMax5;
       case 6: return InpMax6;
       case 7: return InpMax7;
-      case 8: return InpMax8;
       case 9: return InpMax9;
       case 10: return InpMax10;
    }
@@ -304,6 +293,13 @@ int OnInit()
       EventSetTimer(1);
    if(!SetupAccount())
       Print("GoldChartExecutor: waiting for the trading account to connect");
+   for(int slot = 1; slot <= SLOTS; slot++)
+   {
+      int owner = SlotForChat(SlotChat(slot));
+      if(SlotChat(slot) != 0 && owner != slot)
+         Alert(StringFormat("GoldChartExecutor: G%d has the same Chat id as G%d (%I64d); G%d receives nothing until its Chat id is fixed in Inputs",
+                            slot, owner, SlotChat(slot), slot));
+   }
    return INIT_SUCCEEDED;
 }
 
@@ -2081,6 +2077,10 @@ string OnOff(const bool value)
 string SlotStatus(const int slot, const string label, const bool on, const double lot, const int strategy)
 {
    int maxOpen = SlotMax(slot);
+   int owner = SlotForChat(SlotChat(slot));
+   if(SlotChat(slot) != 0 && owner != slot)
+      return "G" + IntegerToString(slot) + " " + label + "  SAME CHAT ID AS G" + IntegerToString(owner) +
+             " - not used, fix Chat id in Inputs\n";
    return "G" + IntegerToString(slot) + " " + label + "  " + OnOff(on) +
           "  lot " + DoubleToString(lot, 2) +
           "  S" + IntegerToString(ClampStrategy(strategy)) +
@@ -2101,8 +2101,7 @@ void ShowStatus()
       SlotStatus(4, "Sniper", InpTrade4, InpLot4, InpStrat4),
       SlotStatus(5, "Samder", InpTrade5, InpLot5, InpStrat5),
       SlotStatus(6, "Bullet", InpTrade6, InpLot6, InpStrat6),
-      SlotStatus(7, "Alpha ", InpTrade7, InpLot7, InpStrat7),
-      SlotStatus(8, "AlphaF", InpTrade8, InpLot8, InpStrat8),
+      SlotStatus(7, "AlFree", InpTrade7, InpLot7, InpStrat7),
       SlotStatus(9, "ProTr ", InpTrade9, InpLot9, InpStrat9),
       SlotStatus(10, "Master", InpTrade10, InpLot10, InpStrat10),
       "open ", IntegerToString(OurPositions()), "  tracked ", IntegerToString(ArraySize(sKey)),
